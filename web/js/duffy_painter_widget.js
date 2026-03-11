@@ -7196,6 +7196,31 @@ const computed = (getterOrOptions, debugOptions) => {
   }
   return c;
 };
+function h(type, propsOrChildren, children) {
+  try {
+    setBlockTracking(-1);
+    const l = arguments.length;
+    if (l === 2) {
+      if (isObject(propsOrChildren) && !isArray(propsOrChildren)) {
+        if (isVNode(propsOrChildren)) {
+          return createVNode(type, null, [propsOrChildren]);
+        }
+        return createVNode(type, propsOrChildren);
+      } else {
+        return createVNode(type, null, propsOrChildren);
+      }
+    } else {
+      if (l > 3) {
+        children = Array.prototype.slice.call(arguments, 2);
+      } else if (l === 3 && isVNode(children)) {
+        children = [children];
+      }
+      return createVNode(type, propsOrChildren, children);
+    }
+  } finally {
+    setBlockTracking(1);
+  }
+}
 function initCustomFormatter() {
   if (!!!(define_process_env_default$2.NODE_ENV !== "production") || typeof window === "undefined") {
     return;
@@ -7869,6 +7894,32 @@ const vModelText = {
     }
     el.value = newValue;
   }
+};
+const systemModifiers = ["ctrl", "shift", "alt", "meta"];
+const modifierGuards = {
+  stop: (e) => e.stopPropagation(),
+  prevent: (e) => e.preventDefault(),
+  self: (e) => e.target !== e.currentTarget,
+  ctrl: (e) => !e.ctrlKey,
+  shift: (e) => !e.shiftKey,
+  alt: (e) => !e.altKey,
+  meta: (e) => !e.metaKey,
+  left: (e) => "button" in e && e.button !== 0,
+  middle: (e) => "button" in e && e.button !== 1,
+  right: (e) => "button" in e && e.button !== 2,
+  exact: (e, modifiers) => systemModifiers.some((m) => e[`${m}Key`] && !modifiers.includes(m))
+};
+const withModifiers = (fn, modifiers) => {
+  if (!fn) return fn;
+  const cache = fn._withMods || (fn._withMods = {});
+  const cacheKey = modifiers.join(".");
+  return cache[cacheKey] || (cache[cacheKey] = (event, ...args) => {
+    for (let i = 0; i < modifiers.length; i++) {
+      const guard = modifierGuards[modifiers[i]];
+      if (guard && guard(event, modifiers)) return;
+    }
+    return fn(event, ...args);
+  });
 };
 const rendererOptions = /* @__PURE__ */ extend({ patchProp }, nodeOps);
 let renderer;
@@ -12366,28 +12417,28 @@ const require$$2 = /* @__PURE__ */ getAugmentedNamespace(__viteBrowserExternal$1
         r /= 255;
         g /= 255;
         b /= 255;
-        var h, s, l, max = fabric3.util.array.max([r, g, b]), min = fabric3.util.array.min([r, g, b]);
+        var h2, s, l, max = fabric3.util.array.max([r, g, b]), min = fabric3.util.array.min([r, g, b]);
         l = (max + min) / 2;
         if (max === min) {
-          h = s = 0;
+          h2 = s = 0;
         } else {
           var d = max - min;
           s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
           switch (max) {
             case r:
-              h = (g - b) / d + (g < b ? 6 : 0);
+              h2 = (g - b) / d + (g < b ? 6 : 0);
               break;
             case g:
-              h = (b - r) / d + 2;
+              h2 = (b - r) / d + 2;
               break;
             case b:
-              h = (r - g) / d + 4;
+              h2 = (r - g) / d + 4;
               break;
           }
-          h /= 6;
+          h2 /= 6;
         }
         return [
-          Math.round(h * 360),
+          Math.round(h2 * 360),
           Math.round(s * 100),
           Math.round(l * 100)
         ];
@@ -12715,14 +12766,14 @@ const require$$2 = /* @__PURE__ */ getAugmentedNamespace(__viteBrowserExternal$1
       if (!match) {
         return;
       }
-      var h = (parseFloat(match[1]) % 360 + 360) % 360 / 360, s = parseFloat(match[2]) / (/%$/.test(match[2]) ? 100 : 1), l = parseFloat(match[3]) / (/%$/.test(match[3]) ? 100 : 1), r, g, b;
+      var h2 = (parseFloat(match[1]) % 360 + 360) % 360 / 360, s = parseFloat(match[2]) / (/%$/.test(match[2]) ? 100 : 1), l = parseFloat(match[3]) / (/%$/.test(match[3]) ? 100 : 1), r, g, b;
       if (s === 0) {
         r = g = b = l;
       } else {
         var q = l <= 0.5 ? l * (s + 1) : l + s - l * s, p2 = l * 2 - q;
-        r = hue2rgb(p2, q, h + 1 / 3);
-        g = hue2rgb(p2, q, h);
-        b = hue2rgb(p2, q, h - 1 / 3);
+        r = hue2rgb(p2, q, h2 + 1 / 3);
+        g = hue2rgb(p2, q, h2);
+        b = hue2rgb(p2, q, h2 - 1 / 3);
       }
       return [
         Math.round(r * 255),
@@ -20995,13 +21046,13 @@ const require$$2 = /* @__PURE__ */ getAugmentedNamespace(__viteBrowserExternal$1
           return coords;
         },
         calcACoords: function() {
-          var rotateMatrix = this._calcRotateMatrix(), translateMatrix = this._calcTranslateMatrix(), finalMatrix = multiplyMatrices(translateMatrix, rotateMatrix), dim = this._getTransformedDimensions(), w = dim.x / 2, h = dim.y / 2;
+          var rotateMatrix = this._calcRotateMatrix(), translateMatrix = this._calcTranslateMatrix(), finalMatrix = multiplyMatrices(translateMatrix, rotateMatrix), dim = this._getTransformedDimensions(), w = dim.x / 2, h2 = dim.y / 2;
           return {
             // corners
-            tl: transformPoint({ x: -w, y: -h }, finalMatrix),
-            tr: transformPoint({ x: w, y: -h }, finalMatrix),
-            bl: transformPoint({ x: -w, y: h }, finalMatrix),
-            br: transformPoint({ x: w, y: h }, finalMatrix)
+            tl: transformPoint({ x: -w, y: -h2 }, finalMatrix),
+            tr: transformPoint({ x: w, y: -h2 }, finalMatrix),
+            bl: transformPoint({ x: -w, y: h2 }, finalMatrix),
+            br: transformPoint({ x: w, y: h2 }, finalMatrix)
           };
         },
         /**
@@ -21102,8 +21153,8 @@ const require$$2 = /* @__PURE__ */ getAugmentedNamespace(__viteBrowserExternal$1
          * @return {Object} .y height dimension
          */
         _getNonTransformedDimensions: function() {
-          var strokeWidth = this.strokeWidth, w = this.width + strokeWidth, h = this.height + strokeWidth;
-          return { x: w, y: h };
+          var strokeWidth = this.strokeWidth, w = this.width + strokeWidth, h2 = this.height + strokeWidth;
+          return { x: w, y: h2 };
         },
         /*
          * Calculate object bounding box dimensions from its properties scale, skew.
@@ -22656,15 +22707,15 @@ const require$$2 = /* @__PURE__ */ getAugmentedNamespace(__viteBrowserExternal$1
          * @param {CanvasRenderingContext2D} ctx Context to render on
          */
         _render: function(ctx) {
-          var rx = this.rx ? Math.min(this.rx, this.width / 2) : 0, ry = this.ry ? Math.min(this.ry, this.height / 2) : 0, w = this.width, h = this.height, x = -this.width / 2, y = -this.height / 2, isRounded = rx !== 0 || ry !== 0, k = 1 - 0.5522847498;
+          var rx = this.rx ? Math.min(this.rx, this.width / 2) : 0, ry = this.ry ? Math.min(this.ry, this.height / 2) : 0, w = this.width, h2 = this.height, x = -this.width / 2, y = -this.height / 2, isRounded = rx !== 0 || ry !== 0, k = 1 - 0.5522847498;
           ctx.beginPath();
           ctx.moveTo(x + rx, y);
           ctx.lineTo(x + w - rx, y);
           isRounded && ctx.bezierCurveTo(x + w - k * rx, y, x + w, y + k * ry, x + w, y + ry);
-          ctx.lineTo(x + w, y + h - ry);
-          isRounded && ctx.bezierCurveTo(x + w, y + h - k * ry, x + w - k * rx, y + h, x + w - rx, y + h);
-          ctx.lineTo(x + rx, y + h);
-          isRounded && ctx.bezierCurveTo(x + k * rx, y + h, x, y + h - k * ry, x, y + h - ry);
+          ctx.lineTo(x + w, y + h2 - ry);
+          isRounded && ctx.bezierCurveTo(x + w, y + h2 - k * ry, x + w - k * rx, y + h2, x + w - rx, y + h2);
+          ctx.lineTo(x + rx, y + h2);
+          isRounded && ctx.bezierCurveTo(x + k * rx, y + h2, x, y + h2 - k * ry, x, y + h2 - ry);
           ctx.lineTo(x, y + ry);
           isRounded && ctx.bezierCurveTo(x, y + k * ry, x + k * rx, y, x + rx, y);
           ctx.closePath();
@@ -24086,13 +24137,13 @@ const require$$2 = /* @__PURE__ */ getAugmentedNamespace(__viteBrowserExternal$1
           if (!this.stroke || this.strokeWidth === 0) {
             return;
           }
-          var w = this.width / 2, h = this.height / 2;
+          var w = this.width / 2, h2 = this.height / 2;
           ctx.beginPath();
-          ctx.moveTo(-w, -h);
-          ctx.lineTo(w, -h);
-          ctx.lineTo(w, h);
-          ctx.lineTo(-w, h);
-          ctx.lineTo(-w, -h);
+          ctx.moveTo(-w, -h2);
+          ctx.lineTo(w, -h2);
+          ctx.lineTo(w, h2);
+          ctx.lineTo(-w, h2);
+          ctx.lineTo(-w, -h2);
           ctx.closePath();
         },
         /**
@@ -24371,7 +24422,7 @@ const require$$2 = /* @__PURE__ */ getAugmentedNamespace(__viteBrowserExternal$1
           if (!elementToDraw) {
             return;
           }
-          var scaleX = this._filterScalingX, scaleY = this._filterScalingY, w = this.width, h = this.height, min = Math.min, max = Math.max, cropX = max(this.cropX, 0), cropY = max(this.cropY, 0), elWidth = elementToDraw.naturalWidth || elementToDraw.width, elHeight = elementToDraw.naturalHeight || elementToDraw.height, sX = cropX * scaleX, sY = cropY * scaleY, sW = min(w * scaleX, elWidth - sX), sH = min(h * scaleY, elHeight - sY), x = -w / 2, y = -h / 2, maxDestW = min(w, elWidth / scaleX - cropX), maxDestH = min(h, elHeight / scaleY - cropY);
+          var scaleX = this._filterScalingX, scaleY = this._filterScalingY, w = this.width, h2 = this.height, min = Math.min, max = Math.max, cropX = max(this.cropX, 0), cropY = max(this.cropY, 0), elWidth = elementToDraw.naturalWidth || elementToDraw.width, elHeight = elementToDraw.naturalHeight || elementToDraw.height, sX = cropX * scaleX, sY = cropY * scaleY, sW = min(w * scaleX, elWidth - sX), sH = min(h2 * scaleY, elHeight - sY), x = -w / 2, y = -h2 / 2, maxDestW = min(w, elWidth / scaleX - cropX), maxDestH = min(h2, elHeight / scaleY - cropY);
           elementToDraw && ctx.drawImage(elementToDraw, sX, sY, sW, sH, x, y, maxDestW, maxDestH);
         },
         /**
@@ -32522,239 +32573,613 @@ const require$$2 = /* @__PURE__ */ getAugmentedNamespace(__viteBrowserExternal$1
     }
   );
 })();
-const _hoisted_1 = { class: "duffy-painter-container" };
-const _hoisted_2 = { class: "duffy-painter-toolbar" };
+const _hoisted_1 = { class: "toolbar primary-toolbar" };
+const _hoisted_2 = { class: "tool-group" };
 const _hoisted_3 = { class: "tool-group" };
-const _hoisted_4 = { class: "tool-config" };
-const _hoisted_5 = { class: "config-item" };
-const _hoisted_6 = { class: "config-item" };
+const _hoisted_4 = { class: "tool-group right-align" };
+const _hoisted_5 = ["disabled"];
+const _hoisted_6 = { class: "toolbar secondary-toolbar" };
 const _hoisted_7 = { class: "config-item" };
-const _hoisted_8 = { class: "size-label" };
+const _hoisted_8 = { class: "config-item" };
+const _hoisted_9 = { class: "config-item" };
+const _hoisted_10 = { class: "color-picker-wrapper" };
+const _hoisted_11 = { class: "config-item" };
+const _hoisted_12 = { class: "color-picker-wrapper" };
+const _hoisted_13 = { class: "config-item mode-toggle" };
+const _hoisted_14 = { class: "toggle-group" };
+const _hoisted_15 = { class: "toolbar tertiary-toolbar" };
+const _hoisted_16 = { class: "config-item size-control" };
+const _hoisted_17 = { class: "size-label" };
+const _hoisted_18 = { class: "status-text" };
 const _sfc_main = /* @__PURE__ */ defineComponent({
   __name: "PainterWidget",
   props: {
     width: {},
     height: {},
     bgColor: {},
-    onChange: { type: Function }
+    onChange: { type: Function },
+    onUpdateDimensions: { type: Function }
   },
   setup(__props, { expose: __expose }) {
     const props = __props;
+    const widgetRoot = /* @__PURE__ */ ref(null);
     const canvasEl = /* @__PURE__ */ ref(null);
     const canvasWrapper = /* @__PURE__ */ ref(null);
+    const fileInput = /* @__PURE__ */ ref(null);
     const tool = /* @__PURE__ */ ref("pencil");
-    const color = /* @__PURE__ */ ref("#ff0000");
+    const shapeStyle = /* @__PURE__ */ ref("filled");
+    const color = /* @__PURE__ */ ref("#ff5a36");
     const brushSize = /* @__PURE__ */ ref(10);
     const localBgColor = /* @__PURE__ */ ref(props.bgColor);
+    const localWidth = /* @__PURE__ */ ref(props.width);
+    const localHeight = /* @__PURE__ */ ref(props.height);
+    const hasSelection = /* @__PURE__ */ ref(false);
     let canvas = null;
-    onMounted(() => {
-      if (!canvasEl.value) return;
-      canvas = new fabric.fabric.Canvas(canvasEl.value, {
-        width: props.width,
-        height: props.height,
-        backgroundColor: localBgColor.value,
-        isDrawingMode: true,
-        preserveObjectStacking: true
+    let emitTimer = null;
+    let isRestoring = false;
+    function focusWidget() {
+      var _a;
+      (_a = widgetRoot.value) == null ? void 0 : _a.focus();
+    }
+    function configureCanvasObject(object) {
+      if (!canvas || !object || object === canvas.backgroundImage || object.type === "activeSelection") {
+        return;
+      }
+      object.set({
+        selectable: true,
+        evented: true,
+        erasable: true,
+        cornerColor: "#0a84ff",
+        cornerStrokeColor: "#ffffff",
+        borderColor: "#0a84ff",
+        cornerSize: 10,
+        transparentCorners: false
       });
-      updateBrush();
-      canvas.on("path:created", () => {
-        canvas == null ? void 0 : canvas.renderAll();
-        emitChange();
+    }
+    function updateSelectionState() {
+      hasSelection.value = Boolean(canvas == null ? void 0 : canvas.getActiveObjects().length);
+    }
+    function updateBackgroundImageScale() {
+      if (!(canvas == null ? void 0 : canvas.backgroundImage)) {
+        return;
+      }
+      const backgroundImage = canvas.backgroundImage;
+      const imageWidth = backgroundImage.width || localWidth.value;
+      const imageHeight = backgroundImage.height || localHeight.value;
+      backgroundImage.set({
+        originX: "left",
+        originY: "top",
+        left: 0,
+        top: 0,
+        selectable: false,
+        evented: false,
+        erasable: false,
+        scaleX: localWidth.value / imageWidth,
+        scaleY: localHeight.value / imageHeight
       });
-      canvas.on("object:added", () => {
-        canvas == null ? void 0 : canvas.renderAll();
-        emitChange();
+    }
+    function queueEmitChange() {
+      if (!canvas || !props.onChange || isRestoring) {
+        return;
+      }
+      if (emitTimer) {
+        clearTimeout(emitTimer);
+      }
+      emitTimer = setTimeout(() => {
+        var _a;
+        (_a = props.onChange) == null ? void 0 : _a.call(props, serialise());
+      }, 25);
+    }
+    function handleKeydown(event) {
+      var _a;
+      const target = event.target;
+      const tag = target == null ? void 0 : target.tagName;
+      const editingText = ((_a = canvas == null ? void 0 : canvas.getActiveObject()) == null ? void 0 : _a.type) === "i-text" && canvas.getActiveObject().isEditing;
+      const isTextInput = tag === "INPUT" || tag === "TEXTAREA" || (target == null ? void 0 : target.isContentEditable);
+      if (editingText || isTextInput) {
+        return;
+      }
+      if ((event.key === "Delete" || event.key === "Backspace") && hasSelection.value) {
+        event.preventDefault();
+        deleteSelectedObjects();
+      }
+    }
+    function bindCanvasEvents() {
+      if (!canvas) {
+        return;
+      }
+      canvas.on("path:created", (event) => {
+        configureCanvasObject(event.path);
+        canvas == null ? void 0 : canvas.requestRenderAll();
+        updateSelectionState();
+        queueEmitChange();
+      });
+      canvas.on("object:added", (event) => {
+        configureCanvasObject(event.target);
+        canvas == null ? void 0 : canvas.requestRenderAll();
+        updateSelectionState();
+        queueEmitChange();
       });
       canvas.on("object:modified", () => {
-        canvas == null ? void 0 : canvas.renderAll();
-        emitChange();
+        canvas == null ? void 0 : canvas.requestRenderAll();
+        updateSelectionState();
+        queueEmitChange();
       });
       canvas.on("object:removed", () => {
-        canvas == null ? void 0 : canvas.renderAll();
-        emitChange();
+        canvas == null ? void 0 : canvas.requestRenderAll();
+        updateSelectionState();
+        queueEmitChange();
       });
-      emitChange();
+      canvas.on("selection:created", updateSelectionState);
+      canvas.on("selection:updated", updateSelectionState);
+      canvas.on("selection:cleared", updateSelectionState);
+    }
+    onMounted(() => {
+      var _a;
+      if (!canvasEl.value) {
+        return;
+      }
+      canvas = new fabric.fabric.Canvas(canvasEl.value, {
+        width: localWidth.value,
+        height: localHeight.value,
+        backgroundColor: localBgColor.value,
+        isDrawingMode: true,
+        preserveObjectStacking: true,
+        stopContextMenu: true
+      });
+      bindCanvasEvents();
+      updateBrush();
+      updateSelectionState();
+      queueEmitChange();
+      (_a = widgetRoot.value) == null ? void 0 : _a.addEventListener("keydown", handleKeydown);
     });
     onUnmounted(() => {
       cleanup();
     });
     function cleanup() {
+      var _a;
+      if (emitTimer) {
+        clearTimeout(emitTimer);
+        emitTimer = null;
+      }
+      (_a = widgetRoot.value) == null ? void 0 : _a.removeEventListener("keydown", handleKeydown);
       if (canvas) {
         canvas.dispose();
         canvas = null;
       }
     }
+    function updateDimensions() {
+      var _a;
+      if (!canvas) {
+        return;
+      }
+      localWidth.value = Math.max(64, Math.min(4096, Number(localWidth.value) || 512));
+      localHeight.value = Math.max(64, Math.min(4096, Number(localHeight.value) || 512));
+      canvas.setWidth(localWidth.value);
+      canvas.setHeight(localHeight.value);
+      updateBackgroundImageScale();
+      canvas.requestRenderAll();
+      (_a = props.onUpdateDimensions) == null ? void 0 : _a.call(props, localWidth.value, localHeight.value);
+      queueEmitChange();
+    }
     function updateBrush() {
-      if (!canvas) return;
+      if (!canvas) {
+        return;
+      }
+      canvas.selection = tool.value === "select";
       if (tool.value === "pencil") {
         canvas.isDrawingMode = true;
         const pencil = new fabric.fabric.PencilBrush(canvas);
         pencil.color = color.value;
         pencil.width = brushSize.value;
         canvas.freeDrawingBrush = pencil;
-      } else if (tool.value === "eraser") {
+        return;
+      }
+      if (tool.value === "eraser") {
         canvas.isDrawingMode = true;
         const eraser = new fabric.fabric.EraserBrush(canvas);
         eraser.width = brushSize.value;
         canvas.freeDrawingBrush = eraser;
-      } else {
-        canvas.isDrawingMode = false;
+        return;
       }
-    }
-    function updateBackground() {
-      if (!canvas) return;
-      canvas.backgroundColor = localBgColor.value;
-      canvas.renderAll();
-      emitChange();
-    }
-    function setTool(t) {
-      tool.value = t;
-      updateBrush();
-    }
-    function addText() {
-      if (!canvas) return;
-      const text = new fabric.fabric.IText("Type here", {
-        left: canvas.width / 2 - 50,
-        top: canvas.height / 2 - 12,
-        fill: color.value,
-        fontSize: 24
-      });
-      canvas.add(text);
-      canvas.setActiveObject(text);
-      tool.value = "select";
       canvas.isDrawingMode = false;
     }
-    function resetCanvas() {
-      if (!canvas) return;
-      canvas.clear();
+    function updateBackground() {
+      if (!canvas) {
+        return;
+      }
       canvas.backgroundColor = localBgColor.value;
-      canvas.renderAll();
-      emitChange();
+      canvas.requestRenderAll();
+      queueEmitChange();
     }
-    function emitChange() {
-      if (!canvas || !props.onChange) return;
-      setTimeout(() => {
-        if (!canvas) return;
-        const data = {
-          state: canvas.toObject(),
-          image: canvas.toDataURL({ format: "png", quality: 1 })
+    function setTool(nextTool) {
+      tool.value = nextTool;
+      updateBrush();
+    }
+    function triggerImageUpload() {
+      var _a;
+      (_a = fileInput.value) == null ? void 0 : _a.click();
+    }
+    function handleImageUpload(event) {
+      var _a;
+      const target = event.target;
+      const file = (_a = target.files) == null ? void 0 : _a[0];
+      if (!file || !canvas) {
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (loadEvent) => {
+        var _a2;
+        const dataUrl = (_a2 = loadEvent.target) == null ? void 0 : _a2.result;
+        fabric.fabric.Image.fromURL(dataUrl, (image) => {
+          var _a3;
+          if (!canvas) {
+            return;
+          }
+          localWidth.value = image.width || 512;
+          localHeight.value = image.height || 512;
+          canvas.setWidth(localWidth.value);
+          canvas.setHeight(localHeight.value);
+          image.set({
+            originX: "left",
+            originY: "top",
+            left: 0,
+            top: 0,
+            selectable: false,
+            evented: false,
+            erasable: false
+          });
+          canvas.setBackgroundImage(image, () => {
+            updateBackgroundImageScale();
+            canvas == null ? void 0 : canvas.requestRenderAll();
+          });
+          (_a3 = props.onUpdateDimensions) == null ? void 0 : _a3.call(props, localWidth.value, localHeight.value);
+          queueEmitChange();
+        }, { crossOrigin: "anonymous" });
+      };
+      reader.readAsDataURL(file);
+      target.value = "";
+    }
+    function buildShapeStyle() {
+      if (shapeStyle.value === "outline") {
+        return {
+          fill: "rgba(0, 0, 0, 0)",
+          stroke: color.value,
+          strokeWidth: 4
         };
-        props.onChange(JSON.stringify(data));
-      }, 10);
+      }
+      return {
+        fill: color.value,
+        stroke: null,
+        strokeWidth: 0
+      };
+    }
+    function addShape(shapeType) {
+      if (!canvas) {
+        return;
+      }
+      const shapeOptions = {
+        left: localWidth.value / 2 - 40,
+        top: localHeight.value / 2 - 40,
+        ...buildShapeStyle()
+      };
+      let shape = null;
+      if (shapeType === "rect") {
+        shape = new fabric.fabric.Rect({ ...shapeOptions, width: 80, height: 80 });
+      } else if (shapeType === "circle") {
+        shape = new fabric.fabric.Circle({ ...shapeOptions, radius: 40 });
+      } else if (shapeType === "triangle") {
+        shape = new fabric.fabric.Triangle({ ...shapeOptions, width: 80, height: 80 });
+      }
+      if (!shape) {
+        return;
+      }
+      configureCanvasObject(shape);
+      canvas.add(shape);
+      canvas.setActiveObject(shape);
+      setTool("select");
+      updateSelectionState();
+      queueEmitChange();
+    }
+    function addText() {
+      if (!canvas) {
+        return;
+      }
+      const text = new fabric.fabric.IText("Type here", {
+        left: localWidth.value / 2 - 60,
+        top: localHeight.value / 2 - 16,
+        fill: color.value,
+        fontSize: 28,
+        fontFamily: "Segoe UI"
+      });
+      configureCanvasObject(text);
+      canvas.add(text);
+      canvas.setActiveObject(text);
+      setTool("select");
+      updateSelectionState();
+      queueEmitChange();
+    }
+    function deleteSelectedObjects() {
+      if (!canvas) {
+        return;
+      }
+      const selectedObjects = canvas.getActiveObjects().filter((object) => object !== (canvas == null ? void 0 : canvas.backgroundImage));
+      if (!selectedObjects.length) {
+        return;
+      }
+      canvas.discardActiveObject();
+      selectedObjects.forEach((object) => canvas == null ? void 0 : canvas.remove(object));
+      updateSelectionState();
+      canvas.requestRenderAll();
+      queueEmitChange();
+    }
+    function resetCanvas() {
+      if (!canvas) {
+        return;
+      }
+      canvas.clear();
+      canvas.backgroundImage = void 0;
+      canvas.backgroundColor = localBgColor.value;
+      updateBrush();
+      updateSelectionState();
+      canvas.requestRenderAll();
+      queueEmitChange();
     }
     function serialise() {
-      if (!canvas) return "{}";
+      if (!canvas) {
+        return "{}";
+      }
       return JSON.stringify({
+        width: localWidth.value,
+        height: localHeight.value,
+        bgColor: localBgColor.value,
         state: canvas.toObject(),
         image: canvas.toDataURL({ format: "png", quality: 1 })
       });
     }
     function deserialise(json) {
-      if (!canvas || !json) return;
+      if (!canvas || !json) {
+        return;
+      }
       try {
         const data = JSON.parse(json);
+        isRestoring = true;
+        localWidth.value = Math.max(64, Number(data.width) || localWidth.value || 512);
+        localHeight.value = Math.max(64, Number(data.height) || localHeight.value || 512);
+        localBgColor.value = typeof data.bgColor === "string" ? data.bgColor : localBgColor.value;
+        canvas.setWidth(localWidth.value);
+        canvas.setHeight(localHeight.value);
+        canvas.backgroundColor = localBgColor.value;
         if (data.state) {
           canvas.loadFromJSON(data.state, () => {
-            canvas == null ? void 0 : canvas.renderAll();
+            canvas == null ? void 0 : canvas.getObjects().forEach((object) => configureCanvasObject(object));
+            updateBackgroundImageScale();
+            updateSelectionState();
+            updateBrush();
+            canvas == null ? void 0 : canvas.requestRenderAll();
+            isRestoring = false;
           });
+          return;
         }
-      } catch (e) {
-        console.error("Failed to deserialise painter state", e);
+      } catch (error) {
+        console.error("Failed to deserialise painter state", error);
       }
+      isRestoring = false;
     }
-    watch(() => props.width, (val) => {
-      if (canvas && val !== canvas.width) {
-        canvas.setDimensions({ width: val, height: canvas.height });
-        canvas.renderAll();
+    watch(() => props.width, (value) => {
+      if (value !== localWidth.value) {
+        localWidth.value = value;
+        updateDimensions();
       }
     });
-    watch(() => props.height, (val) => {
-      if (canvas && val !== canvas.height) {
-        canvas.setDimensions({ width: canvas.width, height: val });
-        canvas.renderAll();
+    watch(() => props.height, (value) => {
+      if (value !== localHeight.value) {
+        localHeight.value = value;
+        updateDimensions();
       }
     });
-    watch(() => props.bgColor, (val) => {
-      if (val !== localBgColor.value) {
-        localBgColor.value = val;
+    watch(() => props.bgColor, (value) => {
+      if (value !== localBgColor.value) {
+        localBgColor.value = value;
         updateBackground();
       }
     });
     __expose({ serialise, deserialise, cleanup });
     return (_ctx, _cache) => {
-      return openBlock(), createElementBlock("div", _hoisted_1, [
-        createBaseVNode("div", _hoisted_2, [
-          createBaseVNode("div", _hoisted_3, [
+      return openBlock(), createElementBlock("div", {
+        ref_key: "widgetRoot",
+        ref: widgetRoot,
+        class: "duffy-painter-modern",
+        tabindex: "0",
+        onPointerdown: focusWidget
+      }, [
+        createBaseVNode("div", _hoisted_1, [
+          createBaseVNode("div", _hoisted_2, [
             createBaseVNode("button", {
               class: normalizeClass({ active: tool.value === "pencil" }),
-              onClick: _cache[0] || (_cache[0] = ($event) => setTool("pencil")),
-              title: "Pencil"
+              type: "button",
+              title: "Draw",
+              onClick: _cache[0] || (_cache[0] = ($event) => setTool("pencil"))
             }, "✏️", 2),
             createBaseVNode("button", {
               class: normalizeClass({ active: tool.value === "eraser" }),
-              onClick: _cache[1] || (_cache[1] = ($event) => setTool("eraser")),
-              title: "Eraser"
+              type: "button",
+              title: "Erase",
+              onClick: _cache[1] || (_cache[1] = ($event) => setTool("eraser"))
             }, "🧽", 2),
             createBaseVNode("button", {
-              onClick: addText,
-              title: "Add Text"
+              class: normalizeClass({ active: tool.value === "select" }),
+              type: "button",
+              title: "Select and move",
+              onClick: _cache[2] || (_cache[2] = ($event) => setTool("select"))
+            }, "🖱️", 2)
+          ]),
+          _cache[13] || (_cache[13] = createBaseVNode("div", { class: "divider" }, null, -1)),
+          createBaseVNode("div", _hoisted_3, [
+            createBaseVNode("button", {
+              type: "button",
+              title: "Add text",
+              onClick: addText
             }, "🔤"),
             createBaseVNode("button", {
-              onClick: resetCanvas,
-              title: "Clear All"
-            }, "🔄")
+              type: "button",
+              title: "Add rectangle",
+              onClick: _cache[3] || (_cache[3] = ($event) => addShape("rect"))
+            }, "▭"),
+            createBaseVNode("button", {
+              type: "button",
+              title: "Add circle",
+              onClick: _cache[4] || (_cache[4] = ($event) => addShape("circle"))
+            }, "◯"),
+            createBaseVNode("button", {
+              type: "button",
+              title: "Add triangle",
+              onClick: _cache[5] || (_cache[5] = ($event) => addShape("triangle"))
+            }, "△")
           ]),
+          _cache[14] || (_cache[14] = createBaseVNode("div", { class: "divider" }, null, -1)),
           createBaseVNode("div", _hoisted_4, [
-            createBaseVNode("div", _hoisted_5, [
-              _cache[5] || (_cache[5] = createBaseVNode("label", null, "Stroke:", -1)),
+            createBaseVNode("button", {
+              type: "button",
+              title: "Upload background image",
+              onClick: triggerImageUpload
+            }, "📁"),
+            createBaseVNode("button", {
+              disabled: !hasSelection.value,
+              type: "button",
+              title: "Delete selected objects",
+              onClick: deleteSelectedObjects
+            }, "⌫", 8, _hoisted_5),
+            createBaseVNode("button", {
+              type: "button",
+              title: "Reset canvas",
+              class: "danger-btn",
+              onClick: resetCanvas
+            }, "🗑️")
+          ])
+        ]),
+        createBaseVNode("div", _hoisted_6, [
+          createBaseVNode("div", _hoisted_7, [
+            _cache[15] || (_cache[15] = createBaseVNode("label", { for: "canvas-width" }, "Width", -1)),
+            withDirectives(createBaseVNode("input", {
+              id: "canvas-width",
+              "onUpdate:modelValue": _cache[6] || (_cache[6] = ($event) => localWidth.value = $event),
+              type: "number",
+              class: "dim-input",
+              onChange: updateDimensions
+            }, null, 544), [
+              [
+                vModelText,
+                localWidth.value,
+                void 0,
+                { number: true }
+              ]
+            ])
+          ]),
+          createBaseVNode("div", _hoisted_8, [
+            _cache[16] || (_cache[16] = createBaseVNode("label", { for: "canvas-height" }, "Height", -1)),
+            withDirectives(createBaseVNode("input", {
+              id: "canvas-height",
+              "onUpdate:modelValue": _cache[7] || (_cache[7] = ($event) => localHeight.value = $event),
+              type: "number",
+              class: "dim-input",
+              onChange: updateDimensions
+            }, null, 544), [
+              [
+                vModelText,
+                localHeight.value,
+                void 0,
+                { number: true }
+              ]
+            ])
+          ]),
+          _cache[20] || (_cache[20] = createBaseVNode("div", { class: "divider" }, null, -1)),
+          createBaseVNode("div", _hoisted_9, [
+            _cache[17] || (_cache[17] = createBaseVNode("label", { for: "draw-color" }, "Color", -1)),
+            createBaseVNode("div", _hoisted_10, [
               withDirectives(createBaseVNode("input", {
+                id: "draw-color",
+                "onUpdate:modelValue": _cache[8] || (_cache[8] = ($event) => color.value = $event),
                 type: "color",
-                "onUpdate:modelValue": _cache[2] || (_cache[2] = ($event) => color.value = $event),
                 onInput: updateBrush
               }, null, 544), [
                 [vModelText, color.value]
               ])
-            ]),
-            createBaseVNode("div", _hoisted_6, [
-              _cache[6] || (_cache[6] = createBaseVNode("label", null, "BG:", -1)),
+            ])
+          ]),
+          createBaseVNode("div", _hoisted_11, [
+            _cache[18] || (_cache[18] = createBaseVNode("label", { for: "background-color" }, "Canvas", -1)),
+            createBaseVNode("div", _hoisted_12, [
               withDirectives(createBaseVNode("input", {
+                id: "background-color",
+                "onUpdate:modelValue": _cache[9] || (_cache[9] = ($event) => localBgColor.value = $event),
                 type: "color",
-                "onUpdate:modelValue": _cache[3] || (_cache[3] = ($event) => localBgColor.value = $event),
                 onInput: updateBackground
               }, null, 544), [
                 [vModelText, localBgColor.value]
               ])
-            ]),
-            createBaseVNode("div", _hoisted_7, [
-              withDirectives(createBaseVNode("input", {
-                type: "range",
-                min: "1",
-                max: "100",
-                "onUpdate:modelValue": _cache[4] || (_cache[4] = ($event) => brushSize.value = $event),
-                onInput: updateBrush
-              }, null, 544), [
-                [
-                  vModelText,
-                  brushSize.value,
-                  void 0,
-                  { number: true }
-                ]
-              ]),
-              createBaseVNode("span", _hoisted_8, toDisplayString(brushSize.value) + "px", 1)
+            ])
+          ]),
+          _cache[21] || (_cache[21] = createBaseVNode("div", { class: "divider" }, null, -1)),
+          createBaseVNode("div", _hoisted_13, [
+            _cache[19] || (_cache[19] = createBaseVNode("span", null, "Shape", -1)),
+            createBaseVNode("div", _hoisted_14, [
+              createBaseVNode("button", {
+                class: normalizeClass([{ active: shapeStyle.value === "filled" }, "mode-button"]),
+                type: "button",
+                onClick: _cache[10] || (_cache[10] = ($event) => shapeStyle.value = "filled")
+              }, "Fill", 2),
+              createBaseVNode("button", {
+                class: normalizeClass([{ active: shapeStyle.value === "outline" }, "mode-button"]),
+                type: "button",
+                onClick: _cache[11] || (_cache[11] = ($event) => shapeStyle.value = "outline")
+              }, "Outline", 2)
             ])
           ])
         ]),
+        createBaseVNode("div", _hoisted_15, [
+          createBaseVNode("div", _hoisted_16, [
+            _cache[22] || (_cache[22] = createBaseVNode("label", { for: "brush-size" }, "Tool size", -1)),
+            withDirectives(createBaseVNode("input", {
+              id: "brush-size",
+              "onUpdate:modelValue": _cache[12] || (_cache[12] = ($event) => brushSize.value = $event),
+              type: "range",
+              min: "1",
+              max: "150",
+              class: "styled-slider",
+              onInput: updateBrush
+            }, null, 544), [
+              [
+                vModelText,
+                brushSize.value,
+                void 0,
+                { number: true }
+              ]
+            ]),
+            createBaseVNode("span", _hoisted_17, toDisplayString(brushSize.value) + "px", 1)
+          ]),
+          createBaseVNode("div", _hoisted_18, toDisplayString(hasSelection.value ? "Selection ready for move or delete" : "Tip: focus the widget and press Delete to remove selected objects"), 1)
+        ]),
+        createBaseVNode("input", {
+          ref_key: "fileInput",
+          ref: fileInput,
+          type: "file",
+          accept: "image/*",
+          class: "hidden-upload",
+          onChange: handleImageUpload
+        }, null, 544),
         createBaseVNode("div", {
-          class: "canvas-wrapper",
           ref_key: "canvasWrapper",
-          ref: canvasWrapper
+          ref: canvasWrapper,
+          class: "canvas-wrapper",
+          onPointerdown: withModifiers(focusWidget, ["stop"])
         }, [
           createBaseVNode("canvas", {
             ref_key: "canvasEl",
             ref: canvasEl
           }, null, 512)
-        ], 512)
-      ]);
+        ], 544)
+      ], 544);
     };
   }
 });
@@ -32765,62 +33190,104 @@ const _export_sfc = (sfc, props) => {
   }
   return target;
 };
-const PainterWidget = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-48b3bcfb"]]);
+const PainterWidget = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-3cee2115"]]);
+const DEFAULT_WIDTH = 512;
+const DEFAULT_HEIGHT = 512;
+const DEFAULT_BG_COLOR = "#ffffff";
+const MIN_W = 480;
+const MIN_H = 360;
+const NODE_CHROME_HEIGHT = 220;
+function parseStoredState(raw) {
+  const fallback = {
+    width: DEFAULT_WIDTH,
+    height: DEFAULT_HEIGHT,
+    bgColor: DEFAULT_BG_COLOR
+  };
+  if (typeof raw !== "string" || !raw) {
+    return fallback;
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      width: Number(parsed.width) || fallback.width,
+      height: Number(parsed.height) || fallback.height,
+      bgColor: typeof parsed.bgColor === "string" ? parsed.bgColor : fallback.bgColor
+    };
+  } catch {
+    return fallback;
+  }
+}
+function computeNodeSize(width, height) {
+  return [Math.max(MIN_W, width + 48), Math.max(MIN_H, height + NODE_CHROME_HEIGHT)];
+}
 app.registerExtension({
   name: "Duffy.PainterNode.Vue",
   async nodeCreated(node) {
-    var _a;
+    var _a, _b;
     if (node.comfyClass !== "Duffy_PainterNode") return;
     const dataWidget = (_a = node.widgets) == null ? void 0 : _a.find((w) => w.name === "json_data");
-    if (dataWidget) {
-      dataWidget.type = "hidden";
-      dataWidget.computeSize = () => [0, -4];
-    }
-    const getWidgetValue = (name) => {
-      var _a2, _b;
-      return (_b = (_a2 = node.widgets) == null ? void 0 : _a2.find((w) => w.name === name)) == null ? void 0 : _b.value;
+    if (!dataWidget) return;
+    dataWidget.type = "hidden";
+    dataWidget.hidden = true;
+    dataWidget.computeSize = () => [0, 0];
+    dataWidget.draw = () => {
     };
+    const initialState = parseStoredState(dataWidget.value);
     const state = /* @__PURE__ */ reactive({
-      width: getWidgetValue("width") || 512,
-      height: getWidgetValue("height") || 512,
-      bgColor: getWidgetValue("bg_color") || "#ffffff"
+      width: initialState.width,
+      height: initialState.height,
+      bgColor: initialState.bgColor
     });
     const container = document.createElement("div");
-    container.style.cssText = "width:100%; box-sizing:border-box; overflow:hidden;";
-    container.addEventListener("pointerdown", (e) => e.stopPropagation());
-    container.addEventListener("wheel", (e) => e.stopPropagation());
-    const vueApp = createApp(PainterWidget, {
-      ...state,
-      onChange: (json) => {
-        if (dataWidget) {
-          dataWidget.value = json;
-        }
-        node.setDirtyCanvas(true, true);
+    container.style.cssText = "width:100%; box-sizing:border-box; overflow:hidden; position:relative; isolation:isolate;";
+    const stopCanvasEvent = (event) => event.stopPropagation();
+    container.addEventListener("pointerdown", stopCanvasEvent);
+    container.addEventListener("wheel", stopCanvasEvent);
+    let widgetRef = null;
+    const vueApp = createApp({
+      render() {
+        return h(PainterWidget, {
+          ref: (r) => {
+            widgetRef = r;
+          },
+          width: state.width,
+          height: state.height,
+          bgColor: state.bgColor,
+          onChange: (json) => {
+            dataWidget.value = json;
+            const nextState = parseStoredState(json);
+            state.width = nextState.width;
+            state.height = nextState.height;
+            state.bgColor = nextState.bgColor;
+            if (node.setSize) {
+              node.setSize(computeNodeSize(state.width, state.height));
+            }
+            node.setDirtyCanvas(true, true);
+          },
+          onUpdateDimensions: (newWidth, newHeight) => {
+            state.width = newWidth;
+            state.height = newHeight;
+            if (node.setSize) {
+              node.setSize(computeNodeSize(newWidth, newHeight));
+            }
+          }
+        });
       }
     });
-    const instance = vueApp.mount(container);
-    const origOnWidgetChanged = node.onWidgetChanged;
-    node.onWidgetChanged = function(name, value) {
-      if (name === "width") state.width = value;
-      if (name === "height") state.height = value;
-      if (name === "bg_color") state.bgColor = value;
-      origOnWidgetChanged == null ? void 0 : origOnWidgetChanged.apply(this, arguments);
-    };
+    vueApp.mount(container);
     const domWidget = node.addDOMWidget("painter_ui", "custom", container, { serialize: false });
-    domWidget.computeSize = () => {
-      return [Math.max(400, state.width + 20), state.height + 100];
-    };
+    domWidget.computeSize = () => computeNodeSize(state.width, state.height);
     if (dataWidget == null ? void 0 : dataWidget.value) {
-      instance.deserialise(dataWidget.value);
+      widgetRef == null ? void 0 : widgetRef.deserialise(dataWidget.value);
     }
+    (_b = node.setSize) == null ? void 0 : _b.call(node, computeNodeSize(state.width, state.height));
     const origRemoved = node.onRemoved;
     node.onRemoved = function() {
       var _a2;
-      (_a2 = instance.cleanup) == null ? void 0 : _a2.call(instance);
+      (_a2 = widgetRef == null ? void 0 : widgetRef.cleanup) == null ? void 0 : _a2.call(widgetRef);
       vueApp.unmount();
       origRemoved == null ? void 0 : origRemoved.apply(this, arguments);
     };
-    const MIN_W = 400, MIN_H = 300;
     const origOnResize = node.onResize;
     node.onResize = function(size) {
       size[0] = Math.max(MIN_W, size[0]);
@@ -32834,7 +33301,7 @@ app.registerExtension({
   try {
     if (typeof document != "undefined") {
       var elementStyle = document.createElement("style");
-      elementStyle.appendChild(document.createTextNode('.duffy-painter-container[data-v-48b3bcfb] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  gap: 8px;\r\n  background: #2a2a2a;\r\n  padding: 10px;\r\n  border-radius: 8px;\r\n  color: #eee;\r\n  width: 100%;\r\n  box-shadow: inset 0 0 10px rgba(0,0,0,0.5);\n}\n.duffy-painter-toolbar[data-v-48b3bcfb] {\r\n  display: flex;\r\n  flex-wrap: wrap;\r\n  gap: 12px;\r\n  align-items: center;\r\n  background: #383838;\r\n  padding: 6px 12px;\r\n  border-radius: 6px;\r\n  border: 1px solid #444;\n}\n.tool-group[data-v-48b3bcfb] {\r\n  display: flex;\r\n  gap: 4px;\n}\n.tool-group button[data-v-48b3bcfb] {\r\n  width: 32px;\r\n  height: 32px;\r\n  display: flex;\r\n  align-items: center;\r\n  justify-content: center;\r\n  cursor: pointer;\r\n  background: #444;\r\n  border: 1px solid #555;\r\n  color: white;\r\n  border-radius: 4px;\r\n  font-size: 16px;\r\n  transition: all 0.2s;\n}\n.tool-group button[data-v-48b3bcfb]:hover {\r\n  background: #555;\n}\n.tool-group button.active[data-v-48b3bcfb] {\r\n  background: #007bff;\r\n  border-color: #0056b3;\n}\n.tool-config[data-v-48b3bcfb] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 12px;\r\n  flex-grow: 1;\n}\n.config-item[data-v-48b3bcfb] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 6px;\r\n  font-size: 11px;\r\n  font-weight: bold;\r\n  text-transform: uppercase;\r\n  color: #aaa;\n}\n.config-item input[type="color"][data-v-48b3bcfb] {\r\n  width: 24px;\r\n  height: 24px;\r\n  padding: 0;\r\n  border: 1px solid #555;\r\n  background: none;\r\n  cursor: pointer;\n}\n.size-label[data-v-48b3bcfb] {\r\n  min-width: 35px;\r\n  text-align: right;\n}\n.canvas-wrapper[data-v-48b3bcfb] {\r\n  border: 2px solid #111;\r\n  background: #1a1a1a;\r\n  border-radius: 4px;\r\n  overflow: hidden;\r\n  position: relative;\r\n  display: flex;\r\n  justify-content: center;\r\n  align-items: center;\n}\ncanvas[data-v-48b3bcfb] {\r\n  box-shadow: 0 0 20px rgba(0,0,0,0.8);\n}'));
+      elementStyle.appendChild(document.createTextNode('.duffy-painter-modern[data-v-3cee2115] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  gap: 8px;\r\n  width: 100%;\r\n  padding: 12px;\r\n  color: #f4f1ea;\r\n  background:\r\n    linear-gradient(180deg, rgba(31, 33, 36, 0.98), rgba(22, 24, 28, 0.98)),\r\n    radial-gradient(circle at top left, rgba(255, 154, 88, 0.18), transparent 28%);\r\n  border-radius: 14px;\r\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 24px rgba(0, 0, 0, 0.32);\r\n  font-family: "Segoe UI", "Trebuchet MS", sans-serif;\r\n  isolation: isolate;\r\n  outline: none;\n}\n.toolbar[data-v-3cee2115] {\r\n  display: flex;\r\n  flex-wrap: wrap;\r\n  gap: 12px;\r\n  align-items: center;\r\n  padding: 8px 14px;\r\n  background: rgba(48, 51, 57, 0.88);\r\n  border: 1px solid rgba(255, 255, 255, 0.06);\r\n  border-radius: 10px;\n}\n.tertiary-toolbar[data-v-3cee2115] {\r\n  align-items: flex-start;\n}\n.tool-group[data-v-3cee2115] {\r\n  display: flex;\r\n  gap: 6px;\n}\n.tool-group.right-align[data-v-3cee2115] {\r\n  margin-left: auto;\n}\n.divider[data-v-3cee2115] {\r\n  width: 1px;\r\n  height: 24px;\r\n  background: rgba(255, 255, 255, 0.14);\n}\nbutton[data-v-3cee2115] {\r\n  display: inline-flex;\r\n  align-items: center;\r\n  justify-content: center;\r\n  min-width: 38px;\r\n  height: 38px;\r\n  padding: 0 12px;\r\n  color: #fff9f0;\r\n  background: linear-gradient(180deg, #484c55, #373a42);\r\n  border: 1px solid rgba(255, 255, 255, 0.08);\r\n  border-radius: 8px;\r\n  cursor: pointer;\r\n  transition: background 0.18s ease, transform 0.18s ease, opacity 0.18s ease;\n}\nbutton[data-v-3cee2115]:hover:not(:disabled) {\r\n  background: linear-gradient(180deg, #585d67, #3f434b);\r\n  transform: translateY(-1px);\n}\nbutton.active[data-v-3cee2115] {\r\n  background: linear-gradient(180deg, #d16b2d, #aa4a16);\r\n  border-color: rgba(255, 206, 150, 0.45);\n}\nbutton[data-v-3cee2115]:disabled {\r\n  opacity: 0.45;\r\n  cursor: default;\n}\nbutton.danger-btn[data-v-3cee2115] {\r\n  background: linear-gradient(180deg, #944343, #702d2d);\n}\n.mode-button[data-v-3cee2115] {\r\n  min-width: 74px;\r\n  font-size: 12px;\r\n  font-weight: 600;\n}\n.config-item[data-v-3cee2115] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 8px;\r\n  font-size: 12px;\r\n  font-weight: 700;\r\n  letter-spacing: 0.04em;\r\n  text-transform: uppercase;\r\n  color: #c8d0db;\n}\n.mode-toggle[data-v-3cee2115] {\r\n  margin-left: auto;\n}\n.toggle-group[data-v-3cee2115] {\r\n  display: flex;\r\n  gap: 6px;\n}\n.dim-input[data-v-3cee2115] {\r\n  width: 64px;\r\n  padding: 5px 6px;\r\n  color: #f6f2eb;\r\n  background: #17191d;\r\n  border: 1px solid rgba(255, 255, 255, 0.1);\r\n  border-radius: 6px;\r\n  font-family: Consolas, monospace;\r\n  text-align: center;\n}\n.dim-input[data-v-3cee2115]:focus {\r\n  outline: none;\r\n  border-color: rgba(255, 154, 88, 0.8);\n}\n.color-picker-wrapper[data-v-3cee2115] {\r\n  width: 30px;\r\n  height: 30px;\r\n  overflow: hidden;\r\n  border: 2px solid rgba(255, 255, 255, 0.12);\r\n  border-radius: 8px;\n}\ninput[type="color"][data-v-3cee2115] {\r\n  width: 150%;\r\n  height: 150%;\r\n  margin: -25%;\r\n  padding: 0;\r\n  cursor: pointer;\r\n  border: none;\n}\n.size-control[data-v-3cee2115] {\r\n  flex: 1 1 320px;\n}\n.styled-slider[data-v-3cee2115] {\r\n  flex: 1 1 auto;\r\n  height: 6px;\r\n  background: #595e66;\r\n  border-radius: 999px;\r\n  outline: none;\r\n  -webkit-appearance: none;\n}\n.styled-slider[data-v-3cee2115]::-webkit-slider-thumb {\r\n  width: 16px;\r\n  height: 16px;\r\n  background: #ff9a58;\r\n  border-radius: 50%;\r\n  cursor: pointer;\r\n  -webkit-appearance: none;\n}\n.size-label[data-v-3cee2115] {\r\n  min-width: 46px;\r\n  font-family: Consolas, monospace;\r\n  text-align: right;\n}\n.status-text[data-v-3cee2115] {\r\n  flex: 1 1 220px;\r\n  padding-top: 2px;\r\n  color: #9ea7b4;\r\n  font-size: 12px;\n}\n.hidden-upload[data-v-3cee2115] {\r\n  display: none;\n}\n.canvas-wrapper[data-v-3cee2115] {\r\n  display: flex;\r\n  justify-content: center;\r\n  align-items: center;\r\n  position: relative;\r\n  overflow: hidden;\r\n  min-height: 160px;\r\n  background:\r\n    linear-gradient(45deg, #2a2d32 25%, transparent 25%),\r\n    linear-gradient(-45deg, #2a2d32 25%, transparent 25%),\r\n    linear-gradient(45deg, transparent 75%, #2a2d32 75%),\r\n    linear-gradient(-45deg, transparent 75%, #2a2d32 75%);\r\n  background-position: 0 0, 0 10px, 10px -10px, -10px 0;\r\n  background-size: 20px 20px;\r\n  border: 1px solid rgba(255, 255, 255, 0.08);\r\n  border-radius: 10px;\r\n  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.02);\n}\ncanvas[data-v-3cee2115] {\r\n  display: block;\n}'));
       document.head.appendChild(elementStyle);
     }
   } catch (e) {

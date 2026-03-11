@@ -1,10 +1,16 @@
-import torch
-import json
 import base64
-import numpy as np
-from PIL import Image
 import io as python_io
+import json
+
+import numpy as np
+import torch
 from comfy_api.latest import io
+from PIL import Image
+
+DEFAULT_WIDTH = 512
+DEFAULT_HEIGHT = 512
+DEFAULT_BG_COLOR = "#ffffff"
+
 
 class DuffyPainterNode(io.ComfyNode):
     @classmethod
@@ -16,10 +22,6 @@ class DuffyPainterNode(io.ComfyNode):
             description="Vue 3 + Fabric.js powered advanced painting node.",
             inputs=[
                 io.String.Input("json_data", default="{}", socketless=True),
-                io.Int.Input("width", default=512, min=64, max=4096),
-                io.Int.Input("height", default=512, min=64, max=4096),
-                io.String.Input("bg_color", default="#ffffff"),
-                io.Image.Input("background_image", display_name="Background Image", optional=True),
             ],
             outputs=[
                 io.Image.Output("image", display_name="Image"),
@@ -28,32 +30,44 @@ class DuffyPainterNode(io.ComfyNode):
         )
 
     @classmethod
-    def execute(cls, json_data: str, width: int, height: int, bg_color: str, background_image: torch.Tensor = None, **kwargs) -> io.NodeOutput:
+    def execute(cls, json_data: str, **kwargs) -> io.NodeOutput:
+        width = DEFAULT_WIDTH
+        height = DEFAULT_HEIGHT
+        bg_color = DEFAULT_BG_COLOR
+
         try:
             data = json.loads(json_data)
-            image_b64 = data.get("image", None)
+            image_b64 = data.get("image")
+            width = int(data.get("width", width))
+            height = int(data.get("height", height))
+            bg_color = str(data.get("bgColor", bg_color))
         except json.JSONDecodeError:
             image_b64 = None
+        except (TypeError, ValueError):
+            image_b64 = None
+            width = DEFAULT_WIDTH
+            height = DEFAULT_HEIGHT
+            bg_color = DEFAULT_BG_COLOR
+
+        width = max(64, min(4096, width))
+        height = max(64, min(4096, height))
 
         if image_b64:
-            # Strip prefix if present
             if "," in image_b64:
                 image_b64 = image_b64.split(",")[1]
-            
-            img_bytes = base64.b64decode(image_b64)
-            img = Image.open(python_io.BytesIO(img_bytes)).convert("RGBA")
+
+            try:
+                img_bytes = base64.b64decode(image_b64)
+                img = Image.open(python_io.BytesIO(img_bytes)).convert("RGBA")
+            except Exception:
+                img = Image.new("RGBA", (width, height), bg_color)
         else:
-            # Create a blank image if no canvas data yet
             img = Image.new("RGBA", (width, height), bg_color)
 
-        # Convert to ComfyUI format [B, H, W, C]
         img_np = np.array(img).astype(np.float32) / 255.0
-        img_tensor = torch.from_numpy(img_np).unsqueeze(0) # [1, H, W, 4]
+        img_tensor = torch.from_numpy(img_np).unsqueeze(0)
 
-        # Split into RGB and Mask
         rgb_output = img_tensor[:, :, :, :3]
-        # Mask is 1.0 - alpha (ComfyUI standard: 1.0 is masked/black, 0.0 is unmasked/white)
-        # Actually in ComfyUI masks are often [B, H, W]
         mask_output = 1.0 - img_tensor[:, :, :, 3]
 
         return io.NodeOutput(rgb_output, mask_output)

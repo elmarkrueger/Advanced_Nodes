@@ -3,10 +3,43 @@
  * Provides an interactive Fabric.js canvas for painting, text, and erasing.
  */
 
-import { createApp, reactive } from "vue";
-import { api } from "/scripts/api.js";
-import { app } from "/scripts/app.js";
+import { createApp, h, reactive } from "vue";
 import PainterWidget from "./PainterWidget.vue";
+import { app } from "/scripts/app.js";
+
+const DEFAULT_WIDTH = 512;
+const DEFAULT_HEIGHT = 512;
+const DEFAULT_BG_COLOR = "#ffffff";
+const MIN_W = 480;
+const MIN_H = 360;
+const NODE_CHROME_HEIGHT = 220;
+
+function parseStoredState(raw: unknown) {
+    const fallback = {
+        width: DEFAULT_WIDTH,
+        height: DEFAULT_HEIGHT,
+        bgColor: DEFAULT_BG_COLOR,
+    };
+
+    if (typeof raw !== "string" || !raw) {
+        return fallback;
+    }
+
+    try {
+        const parsed = JSON.parse(raw);
+        return {
+            width: Number(parsed.width) || fallback.width,
+            height: Number(parsed.height) || fallback.height,
+            bgColor: typeof parsed.bgColor === "string" ? parsed.bgColor : fallback.bgColor,
+        };
+    } catch {
+        return fallback;
+    }
+}
+
+function computeNodeSize(width: number, height: number): [number, number] {
+    return [Math.max(MIN_W, width + 48), Math.max(MIN_H, height + NODE_CHROME_HEIGHT)];
+}
 
 app.registerExtension({
     name: "Duffy.PainterNode.Vue",
@@ -14,69 +47,82 @@ app.registerExtension({
     async nodeCreated(node: any) {
         if (node.comfyClass !== "Duffy_PainterNode") return;
 
-        // Find the hidden data widget
         const dataWidget = node.widgets?.find((w: any) => w.name === "json_data");
-        if (dataWidget) {
-            dataWidget.type = "hidden";
-            dataWidget.computeSize = () => [0, -4];
-        }
+        if (!dataWidget) return;
 
-        // Get initial values from native widgets
-        const getWidgetValue = (name: string) => node.widgets?.find((w: any) => w.name === name)?.value;
-        
+        dataWidget.type = "hidden";
+        dataWidget.hidden = true;
+        dataWidget.computeSize = () => [0, 0];
+        dataWidget.draw = () => {};
+
+        const initialState = parseStoredState(dataWidget.value);
         const state = reactive({
-            width: getWidgetValue("width") || 512,
-            height: getWidgetValue("height") || 512,
-            bgColor: getWidgetValue("bg_color") || "#ffffff"
+            width: initialState.width,
+            height: initialState.height,
+            bgColor: initialState.bgColor,
         });
 
         const container = document.createElement("div");
-        container.style.cssText = "width:100%; box-sizing:border-box; overflow:hidden;";
-        container.addEventListener("pointerdown", (e) => e.stopPropagation());
-        container.addEventListener("wheel", (e) => e.stopPropagation());
+        container.style.cssText = "width:100%; box-sizing:border-box; overflow:hidden; position:relative; isolation:isolate;";
 
-        const vueApp = createApp(PainterWidget, {
-            ...state,
-            onChange: (json: string) => {
-                if (dataWidget) {
-                    dataWidget.value = json;
-                }
-                node.setDirtyCanvas(true, true);
+        const stopCanvasEvent = (event: Event) => event.stopPropagation();
+        container.addEventListener("pointerdown", stopCanvasEvent);
+        container.addEventListener("wheel", stopCanvasEvent);
+
+        let widgetRef: any = null;
+
+        const vueApp = createApp({
+            render() {
+                return h(PainterWidget, {
+                    ref: (r: any) => { widgetRef = r; },
+                    width: state.width,
+                    height: state.height,
+                    bgColor: state.bgColor,
+                    onChange: (json: string) => {
+                        dataWidget.value = json;
+
+                        const nextState = parseStoredState(json);
+                        state.width = nextState.width;
+                        state.height = nextState.height;
+                        state.bgColor = nextState.bgColor;
+
+                        if (node.setSize) {
+                            node.setSize(computeNodeSize(state.width, state.height));
+                        }
+
+                        node.setDirtyCanvas(true, true);
+                    },
+                    onUpdateDimensions: (newWidth: number, newHeight: number) => {
+                        state.width = newWidth;
+                        state.height = newHeight;
+
+                        if (node.setSize) {
+                            node.setSize(computeNodeSize(newWidth, newHeight));
+                        }
+                    }
+                });
             }
         });
 
-        const instance = vueApp.mount(container) as any;
-
-        // Sync state back to Vue if native widgets change
-        const origOnWidgetChanged = node.onWidgetChanged;
-        node.onWidgetChanged = function(name: string, value: any) {
-            if (name === "width") state.width = value;
-            if (name === "height") state.height = value;
-            if (name === "bg_color") state.bgColor = value;
-            origOnWidgetChanged?.apply(this, arguments);
-        };
+        vueApp.mount(container);
 
         const domWidget = node.addDOMWidget("painter_ui", "custom", container, { serialize: false });
-        
-        domWidget.computeSize = () => {
-            return [Math.max(400, state.width + 20), state.height + 100];
-        };
 
-        // Restore saved workflow state
+        domWidget.computeSize = () => computeNodeSize(state.width, state.height);
+
         if (dataWidget?.value) {
-            instance.deserialise(dataWidget.value);
+            widgetRef?.deserialise(dataWidget.value);
         }
 
-        // Safe unmount
+        node.setSize?.(computeNodeSize(state.width, state.height));
+
         const origRemoved = node.onRemoved;
         node.onRemoved = function () {
-            instance.cleanup?.();
+            widgetRef?.cleanup?.();
             vueApp.unmount();
             origRemoved?.apply(this, arguments);
         };
 
-        // Minimum dimensions
-        const MIN_W = 400, MIN_H = 300;
         const origOnResize = node.onResize;
         node.onResize = function(size: [number, number]) {
             size[0] = Math.max(MIN_W, size[0]);

@@ -1,0 +1,4 @@
+torch>=2.1.0
+pillow
+numpy
+aiohttp>=3.8.0
